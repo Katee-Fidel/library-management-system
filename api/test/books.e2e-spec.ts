@@ -126,6 +126,18 @@ describe('books', () => {
       expect(await titles('limit=2&page=4')).toEqual([]);
     });
 
+    it('sorts by author or by title, across pages', async () => {
+      expect(await titles('sortBy=author')).toEqual([
+        '100% Proof', // Ann
+        'snake_case', // Ben
+        'Dune', // Frank Herbert
+        'Odes', // John Keats
+        'Beloved', // Toni Morrison
+      ]);
+      expect(await titles('sortBy=author&limit=2&page=2')).toEqual(['Dune', 'Odes']);
+      expect(await titles('sortBy=title&limit=2')).toEqual(['100% Proof', 'Beloved']);
+    });
+
     it('filters by genreId', async () => {
       expect(await titles(`genreId=${poetry}`)).toEqual(['Odes', 'snake_case']);
     });
@@ -147,11 +159,16 @@ describe('books', () => {
       expect(res.body.data.map((book: { title: string }) => book.title)).toEqual(['Dune']);
     });
 
-    it.each(['page=0', 'page=abc', 'limit=0', 'limit=101', 'search=a&search=b'])(
-      'rejects ?%s',
-      async (query) => {
-        await http().get(`/books?${query}`).expect(400);
-      },
-    );
+    it.each([
+      'page=0',
+      'page=abc',
+      'limit=0',
+      'limit=101',
+      'search=a&search=b',
+      'sortBy=isbn',
+      'sortBy=',
+    ])('rejects ?%s', async (query) => {
+      await http().get(`/books?${query}`).expect(400);
+    });
   });
 });

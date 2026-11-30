@@ -254,17 +254,18 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/books?genreId={{genreId}}&search=odes&page=1&limit=10",
+              "raw": "{{baseUrl}}/books?genreId={{genreId}}&search=odes&sortBy=title&page=1&limit=10",
               "host": ["{{baseUrl}}"],
               "path": ["books"],
               "query": [
                 { "key": "genreId", "value": "{{genreId}}" },
                 { "key": "search", "value": "odes" },
+                { "key": "sortBy", "value": "title" },
                 { "key": "page", "value": "1" },
                 { "key": "limit", "value": "10" }
               ]
             },
-            "description": "All four query parameters are optional. page defaults to 1, limit to 10 (maximum 100)."
+            "description": "All five query parameters are optional. sortBy is title (the default) or author. page defaults to 1, limit to 10 (maximum 100)."
           },
           "response": []
         },

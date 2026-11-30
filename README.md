@@ -1,6 +1,6 @@
 # Library Management System
 
-This project is a REST API for a book catalog. It stores user accounts with patron or librarian roles, classifies each book under one genre, and records users' reviews of books. Users register, log in and read their own profile, anyone can browse genres and books, and librarians manage them. Reviews are stored but have no endpoints yet.
+This project is a REST API for a book catalog, with a React [web client](#web-client) for browsing it. It stores user accounts with patron or librarian roles, classifies each book under one genre, and records users' reviews of books. Users register, log in and read their own profile, anyone can browse genres and books, and librarians manage them. Reviews are stored but have no endpoints yet.
 
 ## Architecture
 
@@ -54,7 +54,7 @@ npx prisma studio
 | `GET /users/profile` | Signed in | Returns the caller's `id`, `email`, `name` and `role`. |
 | `GET /genres`, `GET /genres/:id` | Public | |
 | `POST /genres`, `PATCH /genres/:id`, `DELETE /genres/:id` | Librarian | Body: `name`. A genre that still has books cannot be deleted. |
-| `GET /books` | Public | Optional query: `genreId`, `search` (title or author, any case), `page` (default 1), `limit` (default 10, maximum 100). Returns `data` and `meta`. |
+| `GET /books` | Public | Optional query: `genreId`, `search` (title or author, any case), `sortBy` (`title`, the default, or `author`), `page` (default 1), `limit` (default 10, maximum 100). Returns `data` and `meta`. |
 | `GET /books/:id` | Public | |
 | `POST /books` | Librarian | Body: `title`, `author`, `isbn`, `totalCopies`, `genreId`, all required. |
 | `PATCH /books/:id` | Librarian | Any subset of the create fields. |
@@ -68,9 +68,25 @@ No endpoint grants the librarian role. To create a librarian, register the user,
 
 [`docs/postman_collection.json`](docs/postman_collection.json) has a request for every endpoint. Import it into Postman and follow the steps in the collection description.
 
+## Web client
+
+The client in `client/` lists books with search, a genre filter, sorting by title or author and pagination, and has a page for each book. It does not log in or change data.
+
+Start the API first, then in a second terminal, from the repository root:
+
+```powershell
+Set-Location client
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. `client/.env` sets `VITE_API_URL`, the API's address (`http://localhost:3000`). To use another address on your machine, set it in `client/.env.local`, which git ignores. The client's environment file is committed because everything in it is visible in the browser; never put a secret there.
+
+From `client`, `npm run lint`, `npm test` and `npm run build` check it. CI runs the same, plus an audit.
+
 ## Tests and CI
 
-Run these from `api`, after `npm ci` and `npx prisma generate`.
+These check the API. Run them from `api`, after `npm ci` and `npx prisma generate`.
 
 | Command | Checks |
 | --- | --- |

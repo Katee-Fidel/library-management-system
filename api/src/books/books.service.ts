@@ -23,7 +23,7 @@ export class BooksService {
     }
   }
 
-  async findAll({ genreId, search, page = 1, limit = 10 }: FindBooksQueryDto) {
+  async findAll({ genreId, search, sortBy = 'title', page = 1, limit = 10 }: FindBooksQueryDto) {
     const where: Prisma.BookWhereInput = {};
     if (genreId) {
       where.genreId = genreId;
@@ -37,12 +37,17 @@ export class BooksService {
       ];
     }
 
+    // id breaks ties, so equal values cannot repeat or vanish across pages
+    const orderBy: Prisma.BookOrderByWithRelationInput[] =
+      sortBy === 'author'
+        ? [{ author: 'asc' }, { title: 'asc' }, { id: 'asc' }]
+        : [{ title: 'asc' }, { id: 'asc' }];
+
     const [data, total] = await this.prisma.$transaction([
       this.prisma.book.findMany({
         where,
         include: { genre: true },
-        // id breaks ties so equal titles cannot repeat or vanish across pages
-        orderBy: [{ title: 'asc' }, { id: 'asc' }],
+        orderBy,
         skip: (page - 1) * limit,
         take: limit,
       }),

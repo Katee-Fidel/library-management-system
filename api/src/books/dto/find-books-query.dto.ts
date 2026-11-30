@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { CleanText } from '../../common/clean-text.decorator';
 
 export class FindBooksQueryDto {
@@ -12,6 +12,11 @@ export class FindBooksQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  // Ascending; title when omitted
+  @IsOptional()
+  @IsIn(['title', 'author'])
+  sortBy?: 'title' | 'author';
 
   // Query values arrive as strings
   @IsOptional()

@@ -31,10 +31,10 @@ export class BooksController {
     return this.booksService.create(dto);
   }
 
-  // GET /books?genreId=&search=&page=&limit=
+  // GET /books?genreId=&search=&sortBy=&page=&limit=
   @Get()
-  findAll(@Query() { genreId, search, page, limit }: FindBooksQueryDto) {
-    return this.booksService.findAll({ genreId, search, page, limit });
+  findAll(@Query() { genreId, search, sortBy, page, limit }: FindBooksQueryDto) {
+    return this.booksService.findAll({ genreId, search, sortBy, page, limit });
   }
 
   @Get(':id')

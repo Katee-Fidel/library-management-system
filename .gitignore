@@ -3,5 +3,8 @@ dist/
 .env
 .env.*
 !.env.example
+# Committed on purpose: it holds only the API's public address, which Vite ships to
+# the browser anyway
+!client/.env
 .pgdata/
 *.log

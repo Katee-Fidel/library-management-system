@@ -1,0 +1,250 @@
+/* Each book is a library catalog card: ruled, with a red margin and the hole that the
+   drawer's rod passed through. Everything around the cards stays plain. */
+:root {
+  --board: #e6ebee; /* archive-box grey */
+  --card: #ffffff;
+  --ink: #17233d; /* blue-black */
+  --faded: #4d5b74;
+  --rule: #c3d8ea;
+  --margin: #c9536c;
+  --focus: #6a3d9a; /* date-stamp violet */
+  --line: 1.6rem; /* spacing of the ruled lines */
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+
+  color: var(--ink);
+  background: var(--board);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+h1 {
+  font-family: var(--serif);
+  font-size: 2.25rem;
+  line-height: 1.15;
+  margin: 0 0 1.5rem;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--faded);
+  border-radius: 3px;
+  padding: 0.5rem 0.75rem;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  font-weight: 400;
+}
+
+.field-search {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+
+.genre-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  min-height: calc(var(--line) * 7);
+  /* Top padding and line height are whole lines, so text sits on the rules */
+  padding: var(--line) 1rem calc(var(--line) * 2) 3rem;
+  font-family: var(--serif);
+  line-height: var(--line);
+  background:
+    linear-gradient(var(--margin), var(--margin)) 2.25rem 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(
+      transparent 0 calc(var(--line) - 1px),
+      var(--rule) calc(var(--line) - 1px) var(--line)
+    ),
+    var(--card);
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgb(23 35 61 / 0.22);
+  overflow-wrap: anywhere;
+}
+
+/* The rod hole */
+.card::before {
+  content: '';
+  position: absolute;
+  bottom: 0.6rem;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--board);
+  box-shadow: inset 0 1px 3px rgb(23 35 61 / 0.4);
+}
+
+.card p {
+  margin: 0;
+}
+
+.card-title {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.card-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.card:hover .card-title {
+  text-decoration: underline;
+}
+
+.card:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.card-title:focus-visible {
+  outline: none; /* the card shows the focus ring */
+}
+
+.card-genre {
+  color: var(--faded);
+  font-style: italic;
+}
+
+.card-large {
+  max-width: 40rem;
+  padding-right: 1.5rem;
+}
+
+/* The title takes two lines, and covers the rule between them so it is not struck
+   through. It stops just right of the red margin and keeps the rule underneath. */
+.card-large h1 {
+  font-size: 2rem;
+  line-height: calc(var(--line) * 2);
+  margin: 0 -1.5rem 0 calc(1px - 0.75rem);
+  padding: 0 1.5rem 0 calc(0.75rem - 1px);
+  background: var(--card);
+  box-shadow: inset 0 -1px var(--rule);
+}
+
+.card-large dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 1.5rem;
+  margin: var(--line) 0 0;
+}
+
+.card-large dt {
+  color: var(--faded);
+}
+
+.card-large dd {
+  margin: 0;
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* Placeholder text: each takes exactly one ruled line, like the words it stands for */
+.bone {
+  display: block;
+  height: var(--line);
+}
+
+.bone::after {
+  content: '';
+  display: block;
+  height: 0.7rem;
+  translate: 0 0.55rem;
+  border-radius: 2px;
+  background: #d3dce6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bone::after {
+    animation: pulse 1.1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.4;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

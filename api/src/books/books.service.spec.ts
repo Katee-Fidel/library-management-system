@@ -40,6 +40,16 @@ describe('BooksService', () => {
       expect(book.count).toHaveBeenCalledWith({ where });
     });
 
+    it.each([
+      [undefined, [{ title: 'asc' }, { id: 'asc' }]],
+      ['title' as const, [{ title: 'asc' }, { id: 'asc' }]],
+      ['author' as const, [{ author: 'asc' }, { title: 'asc' }, { id: 'asc' }]],
+    ])('orders by %s with a stable tie-break', async (sortBy, orderBy) => {
+      await service.findAll({ sortBy });
+
+      expect(book.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy }));
+    });
+
     it('escapes characters that LIKE treats specially', async () => {
       await service.findAll({ search: '50%_\\' });
 
