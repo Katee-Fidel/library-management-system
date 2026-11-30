@@ -18,11 +18,12 @@ export class AuthService {
   async register({ email, name, password }: RegisterDto) {
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
     try {
-      return await this.prisma.user.create({
+      const user = await this.prisma.user.create({
         data: { email, name, passwordHash },
         // Never return the hash
         select: { id: true, email: true, name: true, role: true },
       });
+      return { ...user, ...(await this.issueToken(user.id)) };
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
         throw new ConflictException('Email is already registered');
@@ -37,6 +38,10 @@ export class AuthService {
     if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    return { accessToken: await this.jwtService.signAsync({ sub: user.id }) };
+    return this.issueToken(user.id);
+  }
+
+  private async issueToken(userId: string) {
+    return { accessToken: await this.jwtService.signAsync({ sub: userId }) };
   }
 }

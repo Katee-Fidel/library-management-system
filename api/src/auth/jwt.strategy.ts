@@ -1,7 +1,11 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
+import { User } from '@prisma/client';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../prisma/prisma.service';
+
+// What req.user holds on a guarded route
+export type AuthenticatedUser = Pick<User, 'id' | 'email' | 'name' | 'role'>;
 
 // HS256 needs a key of at least 256 bits; a short one can be guessed from any token
 const MIN_SECRET_LENGTH = 32;
@@ -30,14 +34,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   // The return value becomes req.user. The role is read from the database, not the
   // token, so a role change or a deleted account takes effect on the next request.
-  async validate(payload: { sub?: unknown }) {
+  async validate(payload: { sub?: unknown }): Promise<AuthenticatedUser> {
     // This API always sets a subject, so a signed token without one is not its own
     if (typeof payload.sub !== 'string') {
       throw new UnauthorizedException();
     }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, role: true },
+      // GET /users/profile returns this as is, so never select the password hash
+      select: { id: true, email: true, name: true, role: true },
     });
     if (!user) {
       throw new UnauthorizedException();

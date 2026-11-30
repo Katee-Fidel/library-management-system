@@ -29,7 +29,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('registered, or already registered', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                  "pm.test('registered, or already registered', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('token', pm.response.json().accessToken);"
                 ]
               }
             }
@@ -44,7 +45,7 @@
               "options": { "raw": { "language": "json" } }
             },
             "url": { "raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"] },
-            "description": "Returns 201, or 409 if the email is already registered."
+            "description": "Returns 201 with the new user and an access token, or 409 if the email is already registered."
           },
           "response": []
         },
@@ -73,6 +74,30 @@
             },
             "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] },
             "description": "Stores the access token for the other requests. Tokens last one hour."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/users/profile", "host": ["{{baseUrl}}"], "path": ["users", "profile"] },
+            "description": "The signed-in user. Any role; needs a token."
           },
           "response": []
         }

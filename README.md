@@ -1,6 +1,6 @@
 # Library Management System
 
-This project is a REST API for a book catalog. It stores user accounts with patron or librarian roles, classifies each book under one genre, and records users' reviews of books. Users register and log in, anyone can browse genres and books, and librarians manage them. Reviews are stored but have no endpoints yet.
+This project is a REST API for a book catalog. It stores user accounts with patron or librarian roles, classifies each book under one genre, and records users' reviews of books. Users register, log in and read their own profile, anyone can browse genres and books, and librarians manage them. Reviews are stored but have no endpoints yet.
 
 ## Architecture
 
@@ -49,8 +49,9 @@ npx prisma studio
 
 | Endpoint | Access | Notes |
 | --- | --- | --- |
-| `POST /auth/register` | Public | Body: `email`, `name`, `password` (8 characters or more, at most 72 bytes). New users are always patrons. |
+| `POST /auth/register` | Public | Body: `email`, `name`, `password` (8 characters or more, at most 72 bytes). Returns the new user and an `accessToken`. New users are always patrons. |
 | `POST /auth/login` | Public | Body: `email`, `password`. Returns `accessToken`, valid for one hour. |
+| `GET /users/profile` | Signed in | Returns the caller's `id`, `email`, `name` and `role`. |
 | `GET /genres`, `GET /genres/:id` | Public | |
 | `POST /genres`, `PATCH /genres/:id`, `DELETE /genres/:id` | Librarian | Body: `name`. A genre that still has books cannot be deleted. |
 | `GET /books` | Public | Optional query: `genreId`, `search` (title or author, any case), `page` (default 1), `limit` (default 10, maximum 100). Returns `data` and `meta`. |

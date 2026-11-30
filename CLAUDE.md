@@ -13,7 +13,7 @@ Guidance for Claude Code when working in this repository.
 
 ## Project
 
-A library management system, exposed as a REST API: registration and login with `PATRON` or `LIBRARIAN` roles, and CRUD for genres and books. Each book belongs to one genre. Reviews are modelled in the database but have no endpoints yet.
+A library management system, exposed as a REST API: registration, login and a profile endpoint with `PATRON` or `LIBRARIAN` roles, and CRUD for genres and books. Each book belongs to one genre. Reviews are modelled in the database but have no endpoints yet.
 
 **Stack:** NestJS 11, Prisma 6.19.3, PostgreSQL, TypeScript 5.9, Node 20.19+, 22.12+ or 24.x. Auth uses Passport JWT and bcrypt; request validation uses `class-validator`. Tests use Jest and Supertest; linting uses ESLint.
 
@@ -24,6 +24,7 @@ The application lives in `api/`. Run every `npm` and `npx` command from that fol
 | `api/src/main.ts` | Bootstrap: global `ValidationPipe`, CORS, shutdown hooks |
 | `api/src/app.module.ts` | Root module |
 | `api/src/auth/` | Register, login, JWT strategy, guards, `@Roles()`, rate limit |
+| `api/src/users/` | `GET /users/profile` |
 | `api/src/genres/` | Genre CRUD |
 | `api/src/books/` | Book CRUD, with filtering, search and pagination |
 | `api/src/common/` | Shared helpers for Prisma errors and text cleanup |
@@ -80,6 +81,8 @@ The three skills that follow are general patterns. Apply them to the work being 
 - Protect a route with both `@UseGuards(JwtAuthGuard, RolesGuard)`, in that order, and `@Roles(Role.LIBRARIAN)`. `@Roles` alone protects nothing.
 - Never accept `role` from a request body. Services pass DTOs to Prisma as `data`, so a DTO must not declare any field a client may not set.
 - Never return `passwordHash`. Query users with an explicit `select`.
+- `req.user` is an `AuthenticatedUser`, and `GET /users/profile` returns it as is. Whatever `JwtStrategy.validate` selects is therefore public to that user.
+- Register and login both return an `accessToken`.
 - `JwtStrategy` loads the user from the database on every request, so a role change applies at once. Do not trust a role carried in a token.
 - `JWT_SECRET` must be at least 32 characters. Tokens are signed with HS256 and last one hour.
 - Register and login each accept 10 requests a minute per IP address, counted in memory per instance. Behind a reverse proxy, set Express `trust proxy`, or all clients share one limit.

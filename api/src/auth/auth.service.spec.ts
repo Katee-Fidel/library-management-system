@@ -22,12 +22,24 @@ describe('AuthService', () => {
   });
 
   it('stores a bcrypt hash, never the password, and does not read it back', async () => {
+    create.mockResolvedValue({ id: 'u1' });
+
     await service.register({ email: 'a@example.com', name: 'A', password });
 
     const { data, select } = create.mock.calls[0][0];
     expect(Object.keys(data).sort()).toEqual(['email', 'name', 'passwordHash']);
     await expect(bcrypt.compare(password, data.passwordHash)).resolves.toBe(true);
     expect(select).not.toHaveProperty('passwordHash');
+  });
+
+  it('returns the new user with a token for them', async () => {
+    const user = { id: 'u1', email: 'a@example.com', name: 'A', role: 'PATRON' };
+    create.mockResolvedValue(user);
+
+    await expect(service.register({ email: user.email, name: user.name, password })).resolves.toEqual(
+      { ...user, accessToken: 'signed-token' },
+    );
+    expect(signAsync).toHaveBeenCalledWith({ sub: 'u1' });
   });
 
   it('reports a duplicate email as a conflict', async () => {

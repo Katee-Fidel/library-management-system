@@ -33,6 +33,7 @@ describe('auth', () => {
         email: account.email,
         name: account.name,
         role: 'PATRON',
+        accessToken: expect.any(String),
       });
       const stored = await prisma.user.findUniqueOrThrow({ where: { email: account.email } });
       expect(stored.passwordHash).toMatch(/^\$2b\$12\$/);
