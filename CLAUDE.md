@@ -13,21 +13,29 @@ Guidance for Claude Code when working in this repository.
 
 ## Project
 
-A library management system. The current scope is the data layer for a book catalog: user accounts with `PATRON` or `LIBRARIAN` roles, books that each belong to one genre, and user reviews of books.
+A library management system, exposed as a REST API: registration and login with `PATRON` or `LIBRARIAN` roles, and CRUD for genres and books. Each book belongs to one genre. Reviews are modelled in the database but have no endpoints yet.
 
-**Stack:** NestJS 11, Prisma 6.19.3, PostgreSQL, TypeScript 5.9, Node 20.19+, 22.12+ or 24.x.
+**Stack:** NestJS 11, Prisma 6.19.3, PostgreSQL, TypeScript 5.9, Node 20.19+, 22.12+ or 24.x. Auth uses Passport JWT and bcrypt; request validation uses `class-validator`. Tests use Jest and Supertest; linting uses ESLint.
 
 The application lives in `api/`. Run every `npm` and `npx` command from that folder.
 
 | Path | Contents |
 | --- | --- |
-| `api/src/main.ts` | Bootstrap, with shutdown hooks enabled |
+| `api/src/main.ts` | Bootstrap: global `ValidationPipe`, CORS, shutdown hooks |
 | `api/src/app.module.ts` | Root module |
-| `api/src/prisma/prisma.service.ts` | Injectable `PrismaClient` |
+| `api/src/auth/` | Register, login, JWT strategy, guards, `@Roles()`, rate limit |
+| `api/src/genres/` | Genre CRUD |
+| `api/src/books/` | Book CRUD, with filtering, search and pagination |
+| `api/src/common/` | Shared helpers for Prisma errors and text cleanup |
+| `api/src/prisma/` | `PrismaService` and the global `PrismaModule` |
 | `api/prisma/schema.prisma` | Data model |
 | `api/prisma/migrations/` | Versioned SQL migrations |
 | `api/prisma/seed.ts` | Standalone, rerunnable sample data |
-| `README.md` | Setup and schema decisions |
+| `api/src/**/*.spec.ts` | Unit tests, next to the code they cover |
+| `api/test/` | End-to-end tests and their setup |
+| `.github/workflows/ci.yml` | CI |
+| `docs/postman_collection.json` | A request for every endpoint |
+| `README.md` | Setup, API and schema decisions |
 
 | Command | Does |
 | --- | --- |
@@ -35,12 +43,18 @@ The application lives in `api/`. Run every `npm` and `npx` command from that fol
 | `npm run db:migrate` | `prisma migrate deploy` |
 | `npm run build` | `prisma generate`, then compile |
 | `npm run db:seed` | Load the sample catalog |
-| `npm start` | Run `dist/main.js` with `.env` (port 3000 by default) |
-| `npx tsc --noEmit` | Type check (needs a generated Prisma Client) |
+| `npm start` | Run `dist/main.js` with `.env` (port 3000 by default); needs `DATABASE_URL` and `JWT_SECRET` |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit`, including tests (needs a generated Prisma Client) |
+| `npm test` | Unit tests; no database needed |
+| `npm run test:e2e` | End-to-end tests; needs `TEST_DATABASE_URL` |
+| `npm run audit` | Fails on high or critical advisories not allowed in `audit-ci.jsonc` |
 
-There are no lint or test scripts and no CI workflow yet. Do not report lint or tests as passing.
+Before reporting a code change as done, run lint, type check and both test suites. If one was not run, say so.
 
-Never commit `api/.env` or any real connection string.
+Never commit `api/.env`, a real connection string or a real `JWT_SECRET`.
+
+When adding, changing or removing an endpoint, update `docs/postman_collection.json` and the API table in `README.md`.
 
 ## How to apply the skills below
 
@@ -50,14 +64,34 @@ The three skills that follow are general patterns. Apply them to the work being 
 
 ### NestJS in this project
 
-- `class-validator` and `class-transformer` are not installed, and no global `ValidationPipe` is configured. Add them when introducing the first request DTO.
-- Keep `app.enableShutdownHooks()` in `main.ts`; `PrismaService` relies on it to disconnect.
-- New features go in `api/src/modules/<feature>/`. Leave `api/src/prisma/` where it is.
+- New features go in `api/src/<feature>/`, like `books/` and `genres/`, with DTOs in `<feature>/dto/`. This replaces the skill's `src/modules/` layout.
+- The global pipe is `new ValidationPipe({ whitelist: true })`, with neither `forbidNonWhitelisted` nor `transform`. This replaces the skill's bootstrap example; do not change it unless asked.
+  - Every DTO property needs a `class-validator` decorator, or it is silently stripped.
+  - Take bodies as DTO classes. An interface or `any` is neither validated nor stripped.
+  - `@Transform` and `@Type` results still reach handlers. Numeric query values need `@Type(() => Number)`.
+- Update DTOs use `PartialType(CreateDto, { skipNullProperties: false })`, so an explicit `null` is rejected.
+- Put `@CleanText()` on free-text input. It trims and removes characters PostgreSQL cannot store.
+- Services translate Prisma errors with `isPrismaError` from `common/prisma-errors.ts`.
+- Keep `app.enableCors()` and `app.enableShutdownHooks()` in `main.ts`; `PrismaService` relies on the hooks to disconnect.
+
+### Auth and security in this project
+
+- Reads of genres and books are public. Every write is librarian-only.
+- Protect a route with both `@UseGuards(JwtAuthGuard, RolesGuard)`, in that order, and `@Roles(Role.LIBRARIAN)`. `@Roles` alone protects nothing.
+- Never accept `role` from a request body. Services pass DTOs to Prisma as `data`, so a DTO must not declare any field a client may not set.
+- Never return `passwordHash`. Query users with an explicit `select`.
+- `JwtStrategy` loads the user from the database on every request, so a role change applies at once. Do not trust a role carried in a token.
+- `JWT_SECRET` must be at least 32 characters. Tokens are signed with HS256 and last one hour.
+- Register and login each accept 10 requests a minute per IP address, counted in memory per instance. Behind a reverse proxy, set Express `trust proxy`, or all clients share one limit.
+- There are no refresh tokens, logout or password reset.
 
 ### Prisma in this project
 
 - Version is 6.19.3: the generator is `prisma-client-js`, the datasource URL stays in `schema.prisma`, and `new PrismaClient()` needs no driver adapter.
 - In application code, inject `PrismaService`. Do not add a `lib/prisma.ts` singleton or create other clients. The seed script is the exception because it runs outside NestJS.
+- `PrismaModule` is global. Do not list `PrismaService` in a feature module's providers, which would open a second connection pool.
+- `contains` filters treat `%` and `_` in the value as wildcards. Escape user input, as `BooksService.findAll` does.
+- `Book.isbn` and `User.passwordHash` are nullable because older rows have none.
 - `relationJoins` is not enabled in `schema.prisma`, so do not assume `include` uses a JOIN. The skill's "uses JOIN by default" note does not apply.
 - `findUniqueOrThrow({ where: { id, deletedAt: null } })` is valid in this version. Prisma 5+ accepts extra filters alongside a unique field, contrary to the skill's soft-delete example.
 - `prisma migrate deploy` is the command for shared, staging and production databases. Run `prisma migrate dev` only against a local, disposable database.
@@ -65,12 +99,22 @@ The three skills that follow are general patterns. Apply them to the work being 
 - Every migration that creates a table must also run `ALTER TABLE "<name>" ENABLE ROW LEVEL SECURITY;`. The database is hosted on Supabase, and Prisma does not add this itself.
 - Never edit a migration that has been applied. Add a new one.
 
+### Testing in this project
+
+- The end-to-end tests delete every row. They run only against a database on `localhost` or `127.0.0.1` with `test` in its name, taken from `TEST_DATABASE_URL`. Never weaken `api/test/database-url.ts`, and never run tests against Supabase.
+- `api/test/utils.ts` repeats the pipe and CORS setup from `main.ts`. Change both together.
+- The rate limit is off in tests unless an app is created with `createApp({ rateLimit: true })`.
+- A new or changed endpoint needs end-to-end tests for success, invalid input, `401`/`403` and `404`.
+- The end-to-end suite runs one file at a time because the files share a database.
+
 ### CI/CD in this project
 
+- `.github/workflows/ci.yml` runs on pull requests and pushes to `main`: lint, type check, unit tests, migrations, schema drift check, end-to-end tests, build and audit.
 - Workflows must set `working-directory: api` and `cache-dependency-path: api/package-lock.json`.
 - Run `npx prisma generate` before type checking.
-- Add `lint` and `test` scripts before making CI depend on them.
-- Use `postgres:17` for CI databases, matching the README.
+- The tests generate their own `JWT_SECRET`. Any other job that starts the app needs one of at least 32 characters.
+- Use `postgres:17` for CI databases, matching the README. The CI database uses trust authentication, so the workflow holds no password and needs no repository secrets.
+- Do not add an advisory to `api/audit-ci.jsonc` without recording why it cannot be fixed. Prefer upgrading.
 - `.gitignore` ignores every `.env.*` except `.env.example`, so `.env.test` is not committed.
 
 ---

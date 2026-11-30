@@ -1,0 +1,12 @@
+{
+  "rootDir": "..",
+  "roots": ["<rootDir>/test"],
+  "testRegex": "\\.e2e-spec\\.ts$",
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "transform": { "^.+\\.ts$": ["ts-jest", { "diagnostics": { "ignoreCodes": [151002] } }] },
+  "testEnvironment": "node",
+  "globalSetup": "<rootDir>/test/global-setup.ts",
+  "setupFiles": ["<rootDir>/test/env.ts"],
+  "maxWorkers": 1,
+  "testTimeout": 20000
+}

@@ -13,11 +13,12 @@ enum Role {
 }
 
 model User {
-  id      String   @id @default(cuid())
-  email   String   @unique
-  name    String
-  role    Role     @default(PATRON)
-  reviews Review[]
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  role         Role     @default(PATRON)
+  passwordHash String? // bcrypt hash; users without one cannot log in
+  reviews      Review[]
 }
 
 model Genre {
@@ -27,12 +28,14 @@ model Genre {
 }
 
 model Book {
-  id      String   @id @default(cuid())
-  title   String
-  author  String
-  genreId String
-  genre   Genre    @relation(fields: [genreId], references: [id], onDelete: Restrict)
-  reviews Review[]
+  id          String   @id @default(cuid())
+  title       String
+  author      String
+  isbn        String?  @unique // null for books added before ISBNs were recorded
+  totalCopies Int      @default(1) // 0 or more, enforced by a CHECK constraint in the migration
+  genreId     String
+  genre       Genre    @relation(fields: [genreId], references: [id], onDelete: Restrict)
+  reviews     Review[]
 
   @@index([genreId])
 }

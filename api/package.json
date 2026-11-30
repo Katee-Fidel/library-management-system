@@ -9,7 +9,19 @@
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node --env-file=.env dist/main.js",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:e2e": "jest --config test/jest-e2e.json",
+    "audit": "audit-ci --config audit-ci.jsonc"
+  },
+  "jest": {
+    "rootDir": "src",
+    "testRegex": "\\.spec\\.ts$",
+    "moduleFileExtensions": ["js", "json", "ts"],
+    "transform": { "^.+\\.ts$": ["ts-jest", { "diagnostics": { "ignoreCodes": [151002] } }] },
+    "testEnvironment": "node"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -17,15 +29,36 @@
   "dependencies": {
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/mapped-types": "^2.1.1",
+    "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/throttler": "^6.8.0",
     "@prisma/client": "6.19.3",
+    "bcrypt": "^6.0.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "passport": "^0.7.0",
+    "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@nestjs/testing": "^11.2.12",
+    "@types/bcrypt": "^6.0.0",
+    "@types/jest": "^30.0.0",
     "@types/node": "^20.19.0",
+    "@types/passport-jwt": "^4.0.2",
+    "@types/supertest": "^6.0.3",
+    "audit-ci": "^7.1.0",
+    "eslint": "^9.39.5",
+    "jest": "^30.5.2",
     "prisma": "6.19.3",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "tsx": "^4.20.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

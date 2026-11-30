@@ -1,0 +1,11 @@
+{
+  // Fails on any high or critical advisory that is not listed here
+  "high": true,
+  "allowlist": [
+    // Both come only from the Prisma CLI (prisma > @prisma/config), which reads this
+    // project's own configuration and handles no request data. The only fix offered
+    // is Prisma 7. Remove these when Prisma is upgraded.
+    "GHSA-ggr8-5vv4-36mx", // deepmerge-ts: stack exhaustion on recursive objects
+    "GHSA-7589-6fvf-x4pw" // effect: ReDoS in Schema.TemplateLiteral
+  ]
+}

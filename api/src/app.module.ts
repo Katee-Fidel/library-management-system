@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from './prisma/prisma.service';
+import { AuthModule } from './auth/auth.module';
+import { BooksModule } from './books/books.module';
+import { GenresModule } from './genres/genres.module';
+import { PrismaModule } from './prisma/prisma.module';
 
-@Module({ providers: [PrismaService] })
+@Module({ imports: [PrismaModule, AuthModule, GenresModule, BooksModule] })
 export class AppModule {}
