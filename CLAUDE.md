@@ -17,7 +17,7 @@ A library management system, exposed as a REST API: registration, login and a pr
 
 **Stack:** NestJS 11, Prisma 6.19.3, PostgreSQL, TypeScript 5.9, Node 20.19+, 22.12+ or 24.x. Auth uses Passport JWT and bcrypt; request validation uses `class-validator`. Tests use Jest and Supertest; linting uses ESLint.
 
-A React web client in `client/` browses the catalog: search, genre filter, sorting, pagination and a page per book. It only reads; it has no login.
+A React web client in `client/` browses the catalog: search, genre filter, sorting, pagination and a page per book. It also registers and logs in users, keeps a reading list in the browser, and has a space booking form that sends nothing, as the API has no bookings.
 
 There are two apps with separate `package.json` files: the API in `api/` and the client in `client/`. Run every `npm` and `npx` command from the app's own folder. The commands below are for the API; the client's are under "Client in this project".
 
@@ -36,9 +36,11 @@ There are two apps with separate `package.json` files: the API in `api/` and the
 | `api/prisma/seed.ts` | Standalone, rerunnable sample data |
 | `api/src/**/*.spec.ts` | Unit tests, next to the code they cover |
 | `api/test/` | End-to-end tests and their setup |
-| `client/src/pages/` | `HomePage` (`/`) and `BookDetail` (`/books/:id`) |
-| `client/src/components/` | Book grid and card, search bar, genre filter, sort control, loading skeletons |
-| `client/src/useFetch.js` | The client's only call to `fetch` |
+| `client/src/pages/` | `HomePage` (`/`), `BookDetail` (`/books/:id`), `LoginPage`, `RegisterPage` and `SpaceBookingPage` (`/spaces`) |
+| `client/src/components/` | Navbar, protected route, book grid and card, reading list button, search bar, genre filter, sort control, loading skeletons |
+| `client/src/context/` | `ReadingListContext`, saved in `localStorage` |
+| `client/src/useFetch.js` | GET requests |
+| `client/src/auth.js` | The stored token and the POSTs to `/auth` |
 | `client/.env` | `VITE_API_URL`; committed on purpose |
 | `.github/workflows/ci.yml` | CI |
 | `docs/postman_collection.json` | A request for every endpoint |
@@ -121,6 +123,7 @@ The three skills that follow are general patterns. Apply them to the work being 
 - Plain JavaScript with React 19, Vite and React Router. It has no TypeScript; the NestJS and Prisma guidance does not apply to it.
 - Commands, from `client/`: `npm ci`, `npm run dev` (port 5173), `npm run lint`, `npm test` (Vitest and Testing Library), `npm run build`. Run lint, tests and build before reporting a client change as done.
 - GET requests go through `useFetch`, which cancels superseded requests. Handle its loading and error states wherever it is used.
+- Read the token with `useToken` and change it with `saveToken` or `clearToken`, all from `auth.js`, so the navbar and `ProtectedRoute` update. `useToken` treats an expired token as absent, but the browser cannot verify one, so `ProtectedRoute` is not a security boundary.
 - `HomePage` holds the filter state. A change of search, genre or sort returns to page 1.
 - Sort and filter in the API, never in the browser: the client only has one page of books.
 - Show a skeleton from `components/Skeleton.jsx` while loading, shaped like what will replace it, with the status text kept for screen readers.

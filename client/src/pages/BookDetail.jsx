@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import ReadingListButton from '../components/ReadingListButton.jsx';
 import { BookDetailSkeleton } from '../components/Skeleton.jsx';
 import { useFetch } from '../useFetch.js';
 
@@ -39,6 +40,7 @@ export default function BookDetail() {
             <dt>Copies</dt>
             <dd>{book.totalCopies}</dd>
           </dl>
+          <ReadingListButton book={book} />
         </article>
       )}
     </>
