@@ -160,7 +160,7 @@ button:disabled {
   text-decoration: underline;
 }
 
-.card:focus-within {
+.card:has(.card-title:focus-visible) {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -210,6 +210,62 @@ button:disabled {
   align-items: center;
   gap: 1rem;
   margin-top: 1.5rem;
+}
+
+/* Above the card link's stretched area, and exactly one ruled line tall */
+.reading-list-button {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: var(--line);
+  padding: 0 0.6rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.card-large .reading-list-button {
+  margin-top: var(--line);
+}
+
+.navbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 0;
+}
+
+.navbar nav,
+.navbar-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.navbar-end {
+  margin-left: auto;
+}
+
+.navbar button {
+  padding: 0.25rem 0.6rem;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+  max-width: 24rem;
+}
+
+.form button {
+  justify-self: start;
+}
+
+.form-error {
+  margin: 0;
+  color: #8f1f3a;
 }
 
 /* Placeholder text: each takes exactly one ruled line, like the words it stands for */

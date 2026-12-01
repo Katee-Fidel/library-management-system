@@ -70,7 +70,11 @@ No endpoint grants the librarian role. To create a librarian, register the user,
 
 ## Web client
 
-The client in `client/` lists books with search, a genre filter, sorting by title or author and pagination, and has a page for each book. It does not log in or change data.
+The client in `client/` lists books with search, a genre filter, sorting by title or author and pagination, and has a page for each book.
+
+- **Accounts.** `/register` and `/login` post to the API and keep the returned token in `localStorage`. Once the token's one hour has passed, the client treats you as logged out from the next page change or reload, judging by your device's clock. This is a convenience: the browser cannot verify a token, and the API is what rejects an expired or forged one.
+- **Reading list.** Books can be added or removed from the catalog and book pages, and the navigation bar shows the count. The list is saved in this browser only, not in your account.
+- **Space booking.** `/spaces` needs a login. It is a form only: the API has no spaces or bookings yet, so nothing is sent or reserved.
 
 Start the API first, then in a second terminal, from the repository root:
 

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import ReadingListButton from './ReadingListButton.jsx';
 
 export default function BookCard({ book }) {
   return (
@@ -9,6 +10,7 @@ export default function BookCard({ book }) {
       </Link>
       <p>{book.author}</p>
       <p className="card-genre">{book.genre.name}</p>
+      <ReadingListButton book={book} />
     </li>
   );
 }

@@ -21,6 +21,7 @@ export function BookGridSkeleton() {
             <Bone width="75%" />
             <Bone width="50%" />
             <Bone width="38%" />
+            <Bone width="55%" />
           </li>
         ))}
       </ul>
@@ -40,6 +41,7 @@ export function BookDetailSkeleton() {
         <Bone width="45%" />
         <Bone width="40%" />
         <Bone width="25%" />
+        <Bone width="35%" />
       </div>
     </>
   );
