@@ -23,6 +23,11 @@ describe('books', () => {
     totalCopies: 3,
     genreId: poetry,
   });
+  // Borrow requests restrict deleting their book, so they go first
+  const clearBooks = async () => {
+    await prisma.borrowRequest.deleteMany();
+    await prisma.book.deleteMany();
+  };
 
   beforeAll(async () => {
     app = await createApp();
@@ -36,7 +41,7 @@ describe('books', () => {
   afterAll(() => app.close());
 
   describe('writes', () => {
-    beforeEach(() => prisma.book.deleteMany());
+    beforeEach(clearBooks);
 
     it('creates a book, storing the ISBN without separators', async () => {
       const res = await post(valid()).expect(201);
@@ -85,6 +90,15 @@ describe('books', () => {
       await http().get(`/books/${body.id}`).expect(404);
     });
 
+    it('keeps a book that has borrow requests, so its loans and fines are not lost', async () => {
+      const { body } = await post(valid()).expect(201);
+      const { user } = await createUser(app, Role.PATRON);
+      await prisma.borrowRequest.create({ data: { userId: user.id, bookId: body.id } });
+
+      await http().delete(`/books/${body.id}`).auth(token, { type: 'bearer' }).expect(409);
+      await http().get(`/books/${body.id}`).expect(200);
+    });
+
     it('returns 404 for an unknown book', async () => {
       await http().get('/books/unknown').expect(404);
       await patch('unknown', { title: 'Anything' }).expect(404);
@@ -99,7 +113,7 @@ describe('books', () => {
     };
 
     beforeAll(async () => {
-      await prisma.book.deleteMany();
+      await clearBooks();
       await prisma.book.createMany({
         data: [
           { title: '100% Proof', author: 'Ann', genreId: fiction },

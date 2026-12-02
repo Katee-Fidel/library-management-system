@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Library Management System API",
-    "description": "One request for every endpoint. Start the API first (see README.md).\n\n1. Send Auth > Register. It creates a PATRON.\n2. Promote that user to LIBRARIAN: run `npx prisma studio` in `api`, open `User`, set `role` and save.\n3. Run the folders in order, or run the whole collection. Login stores the token; the create requests store `genreId` and `bookId`.\n\nRegister and Login each accept 10 requests a minute, then return 429.\n\nThe sample `password` variable is for a local server only. Change it before pointing `baseUrl` anywhere else.",
+    "description": "One request for every endpoint. Start the API first (see README.md).\n\n1. Send Auth > Register. It creates a PATRON.\n2. Promote that user to LIBRARIAN: run `npx prisma studio` in `api`, open `User`, set `role` and save.\n3. Run `npm run db:seed` in `api` once, so there are spaces to book.\n4. Run the folders in order, or run the whole collection. Login stores the token; the create requests store `genreId`, `bookId`, `spaceId` and `borrowRequestId`.\n\nThe librarian borrows and books here too, which any signed-in user may. Borrowing a book gives it loan history, so Cleanup then keeps the book and its genre and returns 409 for both.\n\nRegister and Login each accept 10 requests a minute, then return 429.\n\nThe sample `password` variable is for a local server only. Change it before pointing `baseUrl` anywhere else.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -15,7 +15,11 @@
     { "key": "token", "value": "" },
     { "key": "genreId", "value": "" },
     { "key": "bookId", "value": "" },
-    { "key": "isbn", "value": "" }
+    { "key": "isbn", "value": "" },
+    { "key": "borrowRequestId", "value": "" },
+    { "key": "spaceId", "value": "" },
+    { "key": "startTime", "value": "" },
+    { "key": "endTime", "value": "" }
   ],
   "item": [
     {
@@ -315,6 +319,244 @@
       ]
     },
     {
+      "name": "Spaces",
+      "item": [
+        {
+          "name": "List spaces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const spaces = pm.response.json();",
+                  "pm.test('there is a space to book (run npm run db:seed)', () => pm.expect(spaces.length).to.be.above(0));",
+                  "if (spaces.length) pm.collectionVariables.set('spaceId', spaces[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": { "type": "noauth" },
+            "url": { "raw": "{{baseUrl}}/spaces", "host": ["{{baseUrl}}"], "path": ["spaces"] },
+            "description": "Public. The spaces come from the seed (`npm run db:seed`); no endpoint creates them."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Borrow requests",
+      "item": [
+        {
+          "name": "Request to borrow",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('borrowRequestId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": \"{{bookId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/borrow-requests", "host": ["{{baseUrl}}"], "path": ["borrow-requests"] },
+            "description": "Any signed-in user. The requester is the token's user and the status starts as PENDING. Returns 409 while that user already has a PENDING or APPROVED request for the book."
+          },
+          "response": []
+        },
+        {
+          "name": "List borrow requests",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/borrow-requests?status=PENDING&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["borrow-requests"],
+              "query": [
+                { "key": "status", "value": "PENDING" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            },
+            "description": "Librarian only. All three query parameters are optional. status is PENDING, APPROVED, REJECTED or RETURNED. page defaults to 1, limit to 10 (maximum 100). Newest request first."
+          },
+          "response": []
+        },
+        {
+          "name": "Approve request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has a due date', () => pm.expect(pm.response.json().dueDate).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/borrow-requests/{{borrowRequestId}}", "host": ["{{baseUrl}}"], "path": ["borrow-requests", "{{borrowRequestId}}"] },
+            "description": "Librarian only. PENDING to APPROVED sets the due date 14 days out, and returns 409 when every copy is already on loan. Send REJECTED instead to turn the request down."
+          },
+          "response": []
+        },
+        {
+          "name": "Return book",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has a fine amount', () => pm.expect(pm.response.json().fineAmount).to.be.a('number'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RETURNED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/borrow-requests/{{borrowRequestId}}", "host": ["{{baseUrl}}"], "path": ["borrow-requests", "{{borrowRequestId}}"] },
+            "description": "Librarian only. APPROVED to RETURNED records the return time and a fineAmount: 0 if on time, otherwise 0.50 for each day or part of a day past the due date. Any other move returns 409."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Book a space",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A random day within the next year, so repeated runs do not collide",
+                  "const start = new Date(Date.now() + (1 + Math.floor(Math.random() * 300)) * 86400000);",
+                  "start.setUTCHours(10, 0, 0, 0);",
+                  "pm.collectionVariables.set('startTime', start.toISOString());",
+                  "pm.collectionVariables.set('endTime', new Date(start.getTime() + 3600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": \"{{spaceId}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"] },
+            "description": "Any signed-in user. The times are ISO 8601 with a UTC offset, such as 2030-01-15T10:00:00Z. A booking must start in the future and last at most 8 hours."
+          },
+          "response": []
+        },
+        {
+          "name": "Book the same slot again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 409', () => pm.response.to.have.status(409));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": \"{{spaceId}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"] },
+            "description": "Reuses the times from the previous request, which overlap it, so the server answers 409. Back-to-back bookings do not overlap."
+          },
+          "response": []
+        },
+        {
+          "name": "List bookings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?spaceId={{spaceId}}&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"],
+              "query": [
+                { "key": "spaceId", "value": "{{spaceId}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            },
+            "description": "Librarian only. All three query parameters are optional. page defaults to 1, limit to 10 (maximum 100). Latest start first."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Cleanup",
       "item": [
         {
@@ -324,7 +566,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+                "exec": ["pm.test('status is 204, or 409 after the Borrow requests folder', () => pm.expect(pm.response.code).to.be.oneOf([204, 409]));"]
               }
             }
           ],
@@ -332,7 +574,7 @@
             "method": "DELETE",
             "header": [],
             "url": { "raw": "{{baseUrl}}/books/{{bookId}}", "host": ["{{baseUrl}}"], "path": ["books", "{{bookId}}"] },
-            "description": "Librarian only."
+            "description": "Librarian only. Returns 409 once the Borrow requests folder has run: a book with loan history is kept so its loans and fines are not lost."
           },
           "response": []
         },
@@ -343,7 +585,7 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test('status is 204', () => pm.response.to.have.status(204));"]
+                "exec": ["pm.test('status is 204, or 409 after the Borrow requests folder', () => pm.expect(pm.response.code).to.be.oneOf([204, 409]));"]
               }
             }
           ],
@@ -351,7 +593,7 @@
             "method": "DELETE",
             "header": [],
             "url": { "raw": "{{baseUrl}}/genres/{{genreId}}", "host": ["{{baseUrl}}"], "path": ["genres", "{{genreId}}"] },
-            "description": "Librarian only. Returns 409 while the genre still has books, so delete the book first."
+            "description": "Librarian only. Returns 409 while the genre still has books, so delete the book first. After the Borrow requests folder the book stays, and so does its genre."
           },
           "response": []
         }

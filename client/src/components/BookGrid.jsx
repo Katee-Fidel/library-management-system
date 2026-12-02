@@ -1,5 +1,6 @@
 import { useFetch } from '../useFetch.js';
 import BookCard from './BookCard.jsx';
+import Pagination from './Pagination.jsx';
 import { BookGridSkeleton } from './Skeleton.jsx';
 
 export default function BookGrid({ search, genreId, sortBy, page, onPageChange }) {
@@ -38,23 +39,8 @@ export default function BookGrid({ search, genreId, sortBy, page, onPageChange }
         ))}
       </ul>
       {/* The API returns 10 books at a time */}
-      {(meta.totalPages > 1 || page > 1) && (
-        <nav className="pages" aria-label="Pages">
-          <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-            Previous
-          </button>
-          <span>
-            Page {page} of {meta.totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= meta.totalPages}
-            onClick={() => onPageChange(page + 1)}
-          >
-            Next
-          </button>
-        </nav>
-      )}
+      <Pagination page={page} totalPages={meta.totalPages} onPageChange={onPageChange} />
+
     </>
   );
 }

@@ -7,7 +7,7 @@ const prismaError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError('failed', { code, clientVersion: 'test' });
 
 describe('BooksService', () => {
-  const book = { findMany: jest.fn(), count: jest.fn(), update: jest.fn() };
+  const book = { findMany: jest.fn(), count: jest.fn(), update: jest.fn(), delete: jest.fn() };
   const $transaction = (operations: Promise<unknown>[]) => Promise.all(operations);
   const service = new BooksService({ book, $transaction } as unknown as PrismaService);
 
@@ -76,6 +76,14 @@ describe('BooksService', () => {
       book.update.mockRejectedValue(prismaError(code));
 
       await expect(service.update('b1', {})).rejects.toThrow(expected);
+    });
+
+    it('reads P2003 on delete as a book that has borrow requests, not a missing genre', async () => {
+      book.delete.mockRejectedValue(prismaError('P2003'));
+
+      await expect(service.remove('b1')).rejects.toThrow(
+        new ConflictException('Book has borrow requests'),
+      );
     });
 
     it('passes anything else through unchanged', async () => {
