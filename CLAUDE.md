@@ -13,11 +13,11 @@ Guidance for Claude Code when working in this repository.
 
 ## Project
 
-A library management system, exposed as a REST API: registration, login and a profile endpoint with `PATRON` or `LIBRARIAN` roles, and CRUD for genres and books. Each book belongs to one genre. Reviews are modelled in the database but have no endpoints yet.
+A library management system, exposed as a REST API: registration, login and a profile endpoint with `PATRON` or `LIBRARIAN` roles, and CRUD for genres and books. Each book belongs to one genre. Signed-in users post borrow requests and space bookings; librarians approve and return loans (fines are computed on a late return) and list bookings. Reviews are modelled in the database but have no endpoints yet.
 
 **Stack:** NestJS 11, Prisma 6.19.3, PostgreSQL, TypeScript 5.9, Node 20.19+, 22.12+ or 24.x. Auth uses Passport JWT and bcrypt; request validation uses `class-validator`. Tests use Jest and Supertest; linting uses ESLint.
 
-A React web client in `client/` browses the catalog: search, genre filter, sorting, pagination and a page per book. It also registers and logs in users, keeps a reading list in the browser, and has a space booking form that sends nothing, as the API has no bookings.
+A React web client in `client/` browses the catalog: search, genre filter, sorting, pagination and a page per book. It also registers and logs in users, keeps a reading list in the browser and requests it to borrow, books spaces, and has librarian-only pages for borrow requests and bookings.
 
 There are two apps with separate `package.json` files: the API in `api/` and the client in `client/`. Run every `npm` and `npx` command from the app's own folder. The commands below are for the API; the client's are under "Client in this project".
 
@@ -29,18 +29,21 @@ There are two apps with separate `package.json` files: the API in `api/` and the
 | `api/src/users/` | `GET /users/profile` |
 | `api/src/genres/` | Genre CRUD |
 | `api/src/books/` | Book CRUD, with filtering, search and pagination |
-| `api/src/common/` | Shared helpers for Prisma errors and text cleanup |
+| `api/src/borrow-requests/` | Borrow requests: create, librarian list and status change; `calculateFine` in `fine-calculator.ts` |
+| `api/src/spaces/` | `GET /spaces` |
+| `api/src/bookings/` | Space bookings: create with a conflict check, librarian list |
+| `api/src/common/` | Shared helpers for Prisma errors, text cleanup and the pagination query |
 | `api/src/prisma/` | `PrismaService` and the global `PrismaModule` |
 | `api/prisma/schema.prisma` | Data model |
 | `api/prisma/migrations/` | Versioned SQL migrations |
 | `api/prisma/seed.ts` | Standalone, rerunnable sample data |
 | `api/src/**/*.spec.ts` | Unit tests, next to the code they cover |
 | `api/test/` | End-to-end tests and their setup |
-| `client/src/pages/` | `HomePage` (`/`), `BookDetail` (`/books/:id`), `LoginPage`, `RegisterPage` and `SpaceBookingPage` (`/spaces`) |
-| `client/src/components/` | Navbar, protected route, book grid and card, reading list button, search bar, genre filter, sort control, loading skeletons |
-| `client/src/context/` | `ReadingListContext`, saved in `localStorage` |
-| `client/src/useFetch.js` | GET requests |
-| `client/src/auth.js` | The stored token and the POSTs to `/auth` |
+| `client/src/pages/` | `HomePage` (`/`), `BookDetail` (`/books/:id`), `LoginPage`, `RegisterPage`, `ReadingListPage` (`/reading-list`), `SpaceBookingPage` (`/spaces`), and the librarian pages `AdminBorrowRequestsPage` and `AdminBookingsPage` (`/admin/...`) |
+| `client/src/components/` | Navbar, protected and librarian routes, book grid and card, pagination, reading list button, search bar, genre filter, sort control, loading skeletons |
+| `client/src/context/` | `ReadingListContext`, saved in `localStorage`; `ProfileContext`, the signed-in user's role from `GET /users/profile` |
+| `client/src/useFetch.js` | GET requests, with an optional token |
+| `client/src/auth.js` | The stored token and `sendJson`, for the POSTs to `/auth` and for authenticated writes |
 | `client/.env` | `VITE_API_URL`; committed on purpose |
 | `.github/workflows/ci.yml` | CI |
 | `docs/postman_collection.json` | A request for every endpoint |
@@ -103,6 +106,8 @@ The three skills that follow are general patterns. Apply them to the work being 
 - `PrismaModule` is global. Do not list `PrismaService` in a feature module's providers, which would open a second connection pool.
 - `contains` filters treat `%` and `_` in the value as wildcards. Escape user input, as `BooksService.findAll` does.
 - `Book.isbn` and `User.passwordHash` are nullable because older rows have none.
+- A rule that reads a count or range and then writes (the last copy of a book, a space's time slot) is a race. Lock the parent row with `SELECT … FOR UPDATE` inside `$transaction`, as `BorrowRequestsService` and `BookingsService` do, and test it with many simultaneous requests: six was not enough to expose the race when the lock was removed, thirty was.
+- `BorrowRequest.fineAmount` is `Decimal`, which Prisma serialises as a string. The service maps it to a number before responding; do the same for any new response that includes it.
 - `relationJoins` is not enabled in `schema.prisma`, so do not assume `include` uses a JOIN. The skill's "uses JOIN by default" note does not apply.
 - `findUniqueOrThrow({ where: { id, deletedAt: null } })` is valid in this version. Prisma 5+ accepts extra filters alongside a unique field, contrary to the skill's soft-delete example.
 - `prisma migrate deploy` is the command for shared, staging and production databases. Run `prisma migrate dev` only against a local, disposable database.
@@ -123,6 +128,7 @@ The three skills that follow are general patterns. Apply them to the work being 
 - Plain JavaScript with React 19, Vite and React Router. It has no TypeScript; the NestJS and Prisma guidance does not apply to it.
 - Commands, from `client/`: `npm ci`, `npm run dev` (port 5173), `npm run lint`, `npm test` (Vitest and Testing Library), `npm run build`. Run lint, tests and build before reporting a client change as done.
 - GET requests go through `useFetch`, which cancels superseded requests. Handle its loading and error states wherever it is used.
+- For an endpoint that needs a login, pass the token from `useToken` to `useFetch(path, { token })` or `sendJson(method, path, body, token)`. A path of `null` makes no request. The token carries no role, so read it from `useProfile`, and treat that as presentation only: the API enforces roles.
 - Read the token with `useToken` and change it with `saveToken` or `clearToken`, all from `auth.js`, so the navbar and `ProtectedRoute` update. `useToken` treats an expired token as absent, but the browser cannot verify one, so `ProtectedRoute` is not a security boundary.
 - `HomePage` holds the filter state. A change of search, genre or sort returns to page 1.
 - Sort and filter in the API, never in the browser: the client only has one page of books.

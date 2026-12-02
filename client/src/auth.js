@@ -53,21 +53,26 @@ export function useToken() {
   return useSyncExternalStore(subscribe, getToken);
 }
 
-export async function postJson(path, body) {
+// Sends a JSON body. Pass the token from useToken for an endpoint that needs a login.
+export async function sendJson(method, path, body, token) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(`${API_URL}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method,
+    headers,
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw Object.assign(new Error(`POST ${path} failed with ${response.status}`), {
+    throw Object.assign(new Error(`${method} ${path} failed with ${response.status}`), {
       status: response.status,
       data,
     });
   }
   return data;
 }
+
+export const postJson = (path, body) => sendJson('POST', path, body);
 
 // What to tell the reader when postJson fails
 export function errorMessage({ status, data }) {

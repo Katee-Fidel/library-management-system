@@ -12,10 +12,16 @@ const dune = {
   genre: { id: 'g-fantasy', name: 'Fantasy' },
 };
 
+const spaces = [
+  { id: 's-a', name: 'Study Room A' },
+  { id: 's-b', name: 'Computer Lab' },
+];
+
 const json = (body, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
 
 let post;
+let spacesResponse;
 const fetchMock = vi.fn();
 const posts = () =>
   fetchMock.mock.calls
@@ -38,9 +44,14 @@ const savedList = () => JSON.parse(localStorage.getItem('readingList'));
 beforeEach(() => {
   localStorage.clear();
   post = () => json({ accessToken: 'a-token' });
+  spacesResponse = () => json(spaces);
   fetchMock.mockReset().mockImplementation((url, options) => {
     if (options?.method === 'POST') return post();
     const { pathname } = new URL(url);
+    if (pathname === '/spaces') return spacesResponse();
+    if (pathname === '/users/profile') {
+      return json({ id: 'u1', email: 'reader@example.com', name: 'Reader', role: 'PATRON' });
+    }
     if (pathname === '/genres') return json([dune.genre]);
     if (pathname === '/books') {
       return json({ data: [dune], meta: { page: 1, limit: 10, total: 1, totalPages: 1 } });
@@ -210,29 +221,94 @@ describe('token expiry', () => {
 });
 
 describe('space booking', () => {
-  beforeEach(() => {
-    localStorage.setItem('accessToken', 'a-token');
-    show('/spaces');
-    fill('Space', 'Study Room A');
+  const fillForm = async () => {
+    await screen.findByRole('option', { name: 'Study Room A' });
+    fill('Space', 's-a');
     fill('Date', '2099-01-15');
     fill('Start time', '10:00');
+  };
+  // What the reader typed is local time; the API is sent the same instant in UTC
+  const instant = (time) => new Date(`2099-01-15T${time}`).toISOString();
+  const bookingCall = () =>
+    fetchMock.mock.calls.find(([url, options]) => {
+      return options?.method === 'POST' && new URL(url).pathname === '/bookings';
+    });
+
+  beforeEach(() => {
+    localStorage.setItem('accessToken', 'a-token');
   });
 
-  it('refuses an end time that is not after the start', () => {
+  it('shows a skeleton while the spaces load, then lists them', async () => {
+    show('/spaces');
+
+    expect(screen.getByText('Loading spaces…')).toBeTruthy();
+    expect(document.querySelectorAll('.skeleton')).toHaveLength(1);
+    expect(await screen.findByRole('option', { name: 'Computer Lab' })).toBeTruthy();
+    expect(screen.queryByText('Loading spaces…')).toBeNull();
+  });
+
+  it('refuses an end time that is not after the start, sending nothing', async () => {
+    show('/spaces');
+    await fillForm();
     fill('End time', '10:00');
-    press('Review booking');
+    press('Book space');
 
     expect(screen.getByRole('alert').textContent).toMatch(/after the start time/);
     expect(screen.queryByRole('status')).toBeNull();
+    expect(bookingCall()).toBeUndefined();
   });
 
-  it('summarises a valid booking without claiming to have reserved it', () => {
+  it('books the space, sending the times as instants with the reader’s token', async () => {
+    post = () => json({ id: 'b1', space: spaces[0] }, 201);
+    show('/spaces');
+    await fillForm();
     fill('End time', '11:30');
-    press('Review booking');
+    press('Book space');
 
-    expect(screen.getByRole('status').textContent).toBe(
-      'Study Room A on 2099-01-15, 10:00 to 11:30. Online booking is not available yet, so nothing has been reserved.',
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Booked Study Room A on 2099-01-15, 10:00 to 11:30.',
     );
-    expect(posts()).toEqual([]);
+    const [, options] = bookingCall();
+    expect(JSON.parse(options.body)).toEqual({
+      spaceId: 's-a',
+      startTime: instant('10:00'),
+      endTime: instant('11:30'),
+    });
+    expect(options.headers.Authorization).toBe('Bearer a-token');
+  });
+
+  it('says why when the API refuses, and lets the reader try another time', async () => {
+    post = () => json({ message: 'This space is already booked for part of that time' }, 409);
+    show('/spaces');
+    await fillForm();
+    fill('End time', '11:30');
+    press('Book space');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This space is already booked for part of that time',
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Book space' }).disabled).toBe(false);
+
+    fill('Start time', '12:00');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reports spaces that cannot be loaded, and loads them again on request', async () => {
+    spacesResponse = () => json({}, 500);
+    show('/spaces');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/spaces could not be loaded/);
+
+    spacesResponse = () => json(spaces);
+    press('Try again');
+
+    expect(await screen.findByRole('option', { name: 'Study Room A' })).toBeTruthy();
+  });
+
+  it('says so when there are no spaces to book', async () => {
+    spacesResponse = () => json([]);
+    show('/spaces');
+
+    expect(await screen.findByText(/No spaces are available/)).toBeTruthy();
   });
 });

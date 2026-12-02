@@ -77,6 +77,12 @@ export class BooksService {
     try {
       await this.prisma.book.delete({ where: { id } });
     } catch (error) {
+      // Only a delete can hit this: BorrowRequest.bookId restricts removing a book that
+      // has been requested, so its loans and fines are kept. toHttpError reads P2003 as
+      // a missing genre, which is what create and update mean by it.
+      if (isPrismaError(error, 'P2003')) {
+        throw new ConflictException('Book has borrow requests');
+      }
       throw this.toHttpError(error);
     }
   }

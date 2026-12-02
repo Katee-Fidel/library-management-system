@@ -41,8 +41,14 @@ const catalog = [
   },
 ];
 
+const spaces = ['Study Room A', 'Study Room B', 'Group Discussion Room', 'Computer Lab'];
+
 async function seed() {
   await prisma.$transaction(async (tx) => {
+    for (const name of spaces) {
+      await tx.space.upsert({ where: { name }, create: { name }, update: {} });
+    }
+
     for (const { genre: name, books } of catalog) {
       const genre = await tx.genre.upsert({
         where: { name },
@@ -62,7 +68,9 @@ async function seed() {
   }, { timeout: 30_000 });
 
   const bookCount = catalog.reduce((total, { books }) => total + books.length, 0);
-  console.log(`Seeded ${bookCount} books across ${catalog.length} genres.`);
+  console.log(
+    `Seeded ${bookCount} books across ${catalog.length} genres, and ${spaces.length} spaces.`,
+  );
 }
 
 seed()

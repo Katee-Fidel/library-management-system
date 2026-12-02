@@ -29,6 +29,39 @@ export function BookGridSkeleton() {
   );
 }
 
+// The rows of a table or list of requests
+export function TableSkeleton({ label }) {
+  return (
+    <>
+      <p role="status" className="visually-hidden">
+        {label}
+      </p>
+      <div className="table-skeleton skeleton" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <Bone key={index} width={index % 2 ? '80%' : '92%'} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+// A form's labelled fields and its button
+export function FormSkeleton({ label }) {
+  return (
+    <>
+      <p role="status" className="visually-hidden">
+        {label}
+      </p>
+      <div className="form skeleton" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Bone key={index} width="100%" />
+        ))}
+        <Bone width="35%" />
+      </div>
+    </>
+  );
+}
+
 export function BookDetailSkeleton() {
   return (
     <>

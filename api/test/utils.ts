@@ -25,6 +25,9 @@ export async function createApp({ rateLimit = false } = {}): Promise<INestApplic
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   testDatabaseUrl(); // throws unless this is a disposable database
   await prisma.$transaction([
+    prisma.booking.deleteMany(),
+    prisma.space.deleteMany(),
+    prisma.borrowRequest.deleteMany(),
     prisma.review.deleteMany(),
     prisma.book.deleteMany(),
     prisma.genre.deleteMany(),
